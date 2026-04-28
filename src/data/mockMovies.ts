@@ -1,4 +1,4 @@
-import { Movie, MovieCategory } from '../types/movie';
+import { Movie, MovieCategory } from '../types';
 
 export const categories: MovieCategory[] = [
   '动作', '喜剧', '剧情', '科幻', '恐怖', '爱情', '动漫', '纪录片'

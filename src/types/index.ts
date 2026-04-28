@@ -80,6 +80,16 @@ export interface EmptyStateProps {
   title: string;
   description: string;
   icon?: React.ReactNode;
+  action?: {
+    label: string;
+    onClick: () => void;
+  };
+}
+
+export interface ApiError {
+  message: string;
+  code?: string;
+  status?: number;
 }
 
 export type LoadingState = 'idle' | 'loading' | 'success' | 'error';

@@ -1,12 +1,7 @@
 import { Progress, Text, Group, Badge } from '@mantine/core';
 import { IconEye } from '@tabler/icons-react';
-
-interface ProgressTrackerProps {
-  watchedEpisodes: number;
-  totalEpisodes: number;
-  isWatching: boolean;
-  lastWatched: string | null;
-}
+import { ProgressTrackerProps } from '../types';
+import { calculateProgress, formatDate } from '../utils';
 
 export function ProgressTracker({
   watchedEpisodes,
@@ -14,23 +9,27 @@ export function ProgressTracker({
   isWatching,
   lastWatched
 }: ProgressTrackerProps) {
-  const progress = totalEpisodes > 0 ? (watchedEpisodes / totalEpisodes) * 100 : 0;
+  const progress = calculateProgress(watchedEpisodes, totalEpisodes);
   const isComplete = progress === 100;
   
   return (
     <div>
-      <Group justify="space-between" mb={4}>
-        <Group gap={4}>
+      <Group justify="space-between" mb="xs" wrap="nowrap">
+        <Group gap="xs" wrap="nowrap">
           <IconEye size={14} stroke={1.5} />
-          <Text size="sm" fw={500}>
+          <Text size="sm" fw={500} truncate>
             {watchedEpisodes}/{totalEpisodes} 集
           </Text>
         </Group>
-        <Group gap={4}>
+        <Group gap="xs">
           {isComplete ? (
-            <Badge color="green" size="sm">已完成</Badge>
+            <Badge color="green" size="sm" variant="light">
+              已完成
+            </Badge>
           ) : isWatching ? (
-            <Badge color="blue" size="sm">正在追</Badge>
+            <Badge color="blue" size="sm" variant="light">
+              正在追
+            </Badge>
           ) : null}
         </Group>
       </Group>
@@ -40,11 +39,12 @@ export function ProgressTracker({
         size="sm"
         radius="sm"
         color={isComplete ? 'green' : 'blue'}
+        mb={lastWatched && !isComplete ? "xs" : 0}
       />
       
       {lastWatched && !isComplete && (
-        <Text size="xs" c="dimmed" mt={4}>
-          上次观看: {new Date(lastWatched).toLocaleDateString('zh-CN')}
+        <Text size="xs" c="dimmed">
+          上次观看: {formatDate(lastWatched)}
         </Text>
       )}
     </div>

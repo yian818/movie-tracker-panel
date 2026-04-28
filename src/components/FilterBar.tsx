@@ -1,14 +1,7 @@
-import { Group, Select, TextInput, SegmentedControl, Badge } from '@mantine/core';
+import { Group, Select, TextInput, SegmentedControl, Badge, Stack, Box } from '@mantine/core';
 import { IconSearch, IconFilter } from '@tabler/icons-react';
-import { FilterState, MovieCategory } from '../types/movie';
-import { categories } from '../data/mockMovies';
-
-interface FilterBarProps {
-  filters: FilterState;
-  onFiltersChange: (filters: FilterState) => void;
-  totalCount: number;
-  filteredCount: number;
-}
+import { FilterBarProps, FilterState, MovieCategory } from '../types';
+import { categories } from '../utils';
 
 const categoryOptions = [
   { value: '全部', label: '全部类型' },
@@ -34,39 +27,62 @@ export function FilterBar({
   totalCount,
   filteredCount
 }: FilterBarProps) {
+  const handleCategoryChange = (value: string | null) => {
+    onFiltersChange({
+      ...filters,
+      category: (value as MovieCategory | '全部') || '全部'
+    });
+  };
+
+  const handleSortChange = (value: string | null) => {
+    onFiltersChange({
+      ...filters,
+      sortBy: (value as FilterState['sortBy']) || 'rating'
+    });
+  };
+
+  const handleStatusChange = (value: string) => {
+    onFiltersChange({
+      ...filters,
+      watchStatus: value as FilterState['watchStatus']
+    });
+  };
+
+  const handleSearchChange = (value: string) => {
+    onFiltersChange({
+      ...filters,
+      searchQuery: value
+    });
+  };
+
   return (
-    <div>
-      <Group justify="space-between" mb="md">
-        <Group gap="xs">
-          <IconFilter size={20} stroke={1.5} />
+    <Stack gap="md">
+      <Group justify="space-between" wrap="wrap" gap="md">
+        <Group gap="xs" grow style={{ minWidth: 240 }}>
+          <IconFilter size={20} stroke={1.5} style={{ flexShrink: 0 }} />
           <TextInput
-            placeholder="搜索影片名称..."
+            placeholder="搜索影片名称或描述..."
             leftSection={<IconSearch size={16} />}
             value={filters.searchQuery}
-            onChange={(e) => onFiltersChange({
-              ...filters,
-              searchQuery: e.target.value
-            })}
-            style={{ width: 240 }}
+            onChange={(e) => handleSearchChange(e.target.value)}
+            style={{ flexGrow: 1, minWidth: 180 }}
           />
         </Group>
         
-        <Badge size="lg" variant="light">
+        <Badge size="lg" variant="light" style={{ flexShrink: 0 }}>
           显示 {filteredCount}/{totalCount} 部影片
         </Badge>
       </Group>
       
-      <Group grow mb="md">
+      <Group grow wrap="wrap">
         <Select
           label="类型筛选"
           placeholder="选择类型"
           data={categoryOptions}
           value={filters.category}
-          onChange={(value) => onFiltersChange({
-            ...filters,
-            category: (value as MovieCategory | '全部') || '全部'
-          })}
+          onChange={handleCategoryChange}
           clearable={false}
+          style={{ minWidth: 160 }}
         />
         
         <Select
@@ -74,25 +90,21 @@ export function FilterBar({
           placeholder="选择排序"
           data={sortOptions}
           value={filters.sortBy}
-          onChange={(value) => onFiltersChange({
-            ...filters,
-            sortBy: (value as FilterState['sortBy']) || 'rating'
-          })}
+          onChange={handleSortChange}
           clearable={false}
+          style={{ minWidth: 160 }}
         />
       </Group>
       
-      <Group>
+      <Box>
         <SegmentedControl
           value={filters.watchStatus}
-          onChange={(value) => onFiltersChange({
-            ...filters,
-            watchStatus: value as FilterState['watchStatus']
-          })}
+          onChange={handleStatusChange}
           data={statusOptions}
           size="sm"
+          fullWidth
         />
-      </Group>
-    </div>
+      </Box>
+    </Stack>
   );
 }

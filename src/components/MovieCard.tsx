@@ -1,16 +1,10 @@
-import { Card, Image, Text, Badge, Button, Group, ActionIcon, Tooltip, Modal, Box } from '@mantine/core';
+import { Card, Image, Text, Badge, Button, Group, ActionIcon, Tooltip, Modal, Box, Stack } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { IconMovie, IconPlayerPlay, IconEyePlus, IconInfoCircle } from '@tabler/icons-react';
-import { Movie } from '../types/movie';
+import { MovieCardProps, Movie } from '../types';
+import { getCategoryColor } from '../utils';
 import { RatingStars } from './RatingStars';
 import { ProgressTracker } from './ProgressTracker';
-
-interface MovieCardProps {
-  movie: Movie;
-  onUpdateProgress?: (movieId: number, watchedEpisodes: number) => void;
-  onUpdateRating?: (movieId: number, rating: number) => void;
-  onToggleWatching?: (movieId: number) => void;
-}
 
 export function MovieCard({
   movie,
@@ -25,20 +19,9 @@ export function MovieCard({
       onUpdateProgress?.(movie.id, movie.watchedEpisodes + 1);
     }
   };
-  
-  const getCategoryColor = (category: string): string => {
-    const colors: Record<string, string> = {
-      '动作': 'red',
-      '喜剧': 'yellow',
-      '剧情': 'blue',
-      '科幻': 'violet',
-      '恐怖': 'dark',
-      '爱情': 'pink',
-      '动漫': 'cyan',
-      '纪录片': 'green'
-    };
-    return colors[category] || 'gray';
-  };
+
+  const isComplete = movie.watchedEpisodes >= movie.totalEpisodes;
+  const categoryColor = getCategoryColor(movie.category);
   
   return (
     <>
@@ -63,11 +46,12 @@ export function MovieCard({
         }}
       >
         <Card.Section mb="md">
-          <div style={{ position: 'relative', paddingTop: '150%' }}>
+          <Box style={{ position: 'relative', paddingTop: '150%' }}>
             <Image
               src={movie.poster}
               alt={movie.title}
               fit="cover"
+              fallbackSrc="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='150' viewBox='0 0 100 150'%3E%3Crect fill='%23e2e8f0' width='100' height='150'/%3E%3Ctext x='50' y='75' text-anchor='middle' fill='%2394a3b8' font-size='12'%3E暂无海报%3C/text%3E%3C/svg%3E"
               style={{
                 position: 'absolute',
                 top: 0,
@@ -104,25 +88,25 @@ export function MovieCard({
                 <IconInfoCircle size={18} />
               </ActionIcon>
             </Tooltip>
-          </div>
+          </Box>
         </Card.Section>
         
-        <Group justify="space-between" mb="xs">
-          <Text fw={600} size="md" lineClamp={1}>
+        <Group justify="space-between" mb="xs" wrap="nowrap">
+          <Text fw={600} size="md" lineClamp={1} style={{ flexShrink: 1 }}>
             {movie.title}
           </Text>
-          <Badge color={getCategoryColor(movie.category)}>
+          <Badge color={categoryColor} variant="light" style={{ flexShrink: 0 }}>
             {movie.category}
           </Badge>
         </Group>
         
-        <Group mb="md">
+        <Group mb="md" wrap="nowrap">
           <RatingStars
             value={movie.rating}
             userRating={movie.userRating}
             size="sm"
           />
-          <Text size="xs" c="dimmed">
+          <Text size="xs" c="dimmed" style={{ flexShrink: 0 }}>
             {movie.releaseYear}
           </Text>
         </Group>
@@ -142,34 +126,34 @@ export function MovieCard({
           />
         </Box>
         
-        <Group grow>
-          {movie.watchedEpisodes < movie.totalEpisodes && (
-            <Tooltip label={`观看第 ${movie.watchedEpisodes + 1} 集`}>
-              <Button
-                leftSection={<IconPlayerPlay size={16} />}
-                size="sm"
-                onClick={handleWatchEpisode}
-                fullWidth
-              >
-                继续观看
-              </Button>
-            </Tooltip>
-          )}
-          
-          {movie.watchedEpisodes < movie.totalEpisodes && !movie.isWatching && (
-            <Tooltip label="添加到追剧列表">
-              <ActionIcon
-                variant="light"
-                color="blue"
-                size="lg"
-                onClick={() => onToggleWatching?.(movie.id)}
-              >
-                <IconEyePlus size={18} />
-              </ActionIcon>
-            </Tooltip>
-          )}
-          
-          {movie.watchedEpisodes >= movie.totalEpisodes && (
+        <Group grow wrap="nowrap">
+          {!isComplete ? (
+            <>
+              <Tooltip label={`观看第 ${movie.watchedEpisodes + 1} 集`}>
+                <Button
+                  leftSection={<IconPlayerPlay size={16} />}
+                  size="sm"
+                  onClick={handleWatchEpisode}
+                  fullWidth
+                >
+                  继续观看
+                </Button>
+              </Tooltip>
+              
+              {!movie.isWatching && (
+                <Tooltip label="添加到追剧列表">
+                  <ActionIcon
+                    variant="light"
+                    color="blue"
+                    size="lg"
+                    onClick={() => onToggleWatching?.(movie.id)}
+                  >
+                    <IconEyePlus size={18} />
+                  </ActionIcon>
+                </Tooltip>
+              )}
+            </>
+          ) : (
             <Button
               leftSection={<IconMovie size={16} />}
               size="sm"
@@ -183,25 +167,53 @@ export function MovieCard({
         </Group>
       </Card>
       
-      <Modal
+      <MovieDetailModal
+        movie={movie}
         opened={opened}
         onClose={close}
-        title={movie.title}
-        size="lg"
-      >
-        <Group mb="md" align="flex-start">
+      />
+    </>
+  );
+}
+
+interface MovieDetailModalProps {
+  movie: Movie;
+  opened: boolean;
+  onClose: () => void;
+}
+
+function MovieDetailModal({ movie, opened, onClose }: MovieDetailModalProps) {
+  const categoryColor = getCategoryColor(movie.category);
+  
+  return (
+    <Modal
+      opened={opened}
+      onClose={onClose}
+      title={movie.title}
+      size={{ base: '100%', sm: 'lg' }}
+      centered
+      padding={{ base: 'md', sm: 'xl' }}
+    >
+      <Stack gap="lg">
+        <Group gap="lg" align="flex-start" wrap={{ base: 'wrap', sm: 'nowrap' }}>
           <Image
             src={movie.poster}
             alt={movie.title}
-            width={150}
+            width={{ base: '100%', sm: 150 }}
+            h={{ base: 220, sm: 220 }}
             radius="md"
+            fit="cover"
+            fallbackSrc="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='150' viewBox='0 0 100 150'%3E%3Crect fill='%23e2e8f0' width='100' height='150'/%3E%3Ctext x='50' y='75' text-anchor='middle' fill='%2394a3b8' font-size='12'%3E暂无海报%3C/text%3E%3C/svg%3E"
           />
-          <Box style={{ flexGrow: 1 }}>
-            <Group mb="xs">
-              <Badge color={getCategoryColor(movie.category)} size="lg">
+          
+          <Stack gap="sm" style={{ flexGrow: 1, minWidth: 0 }}>
+            <Group gap="xs" wrap="wrap">
+              <Badge color={categoryColor} size="lg" variant="light">
                 {movie.category}
               </Badge>
-              <Text size="sm">{movie.releaseYear}</Text>
+              <Text size="sm" c="dimmed">
+                {movie.releaseYear}
+              </Text>
             </Group>
             
             <RatingStars
@@ -210,21 +222,22 @@ export function MovieCard({
               size="md"
             />
             
-            <Box mt="md">
-              <ProgressTracker
-                watchedEpisodes={movie.watchedEpisodes}
-                totalEpisodes={movie.totalEpisodes}
-                isWatching={movie.isWatching}
-                lastWatched={movie.lastWatched}
-              />
-            </Box>
-          </Box>
+            <ProgressTracker
+              watchedEpisodes={movie.watchedEpisodes}
+              totalEpisodes={movie.totalEpisodes}
+              isWatching={movie.isWatching}
+              lastWatched={movie.lastWatched}
+            />
+          </Stack>
         </Group>
         
-        <Text size="sm" lineHeight={1.8}>
-          {movie.description}
-        </Text>
-      </Modal>
-    </>
+        <Box>
+          <Text fw={600} mb="xs">剧情简介</Text>
+          <Text size="sm" lineHeight={1.8} style={{ whiteSpace: 'pre-line' }}>
+            {movie.description}
+          </Text>
+        </Box>
+      </Stack>
+    </Modal>
   );
 }

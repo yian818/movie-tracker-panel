@@ -8,6 +8,24 @@ import './index.css';
 const theme = createTheme({
   primaryColor: 'blue',
   fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  defaultRadius: 'md',
+  components: {
+    Card: {
+      defaultProps: {
+        shadow: 'sm',
+      },
+    },
+    Button: {
+      defaultProps: {
+        radius: 'md',
+      },
+    },
+    Badge: {
+      defaultProps: {
+        radius: 'sm',
+      },
+    },
+  },
 });
 
 const root = ReactDOM.createRoot(

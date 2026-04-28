@@ -1,29 +1,53 @@
-import { useState, useMemo } from 'react';
-import { Container, Grid, Title, Paper, Text, Box, SimpleGrid, ThemeIcon } from '@mantine/core';
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import { Container, Grid, Title, Paper, Text, Box, SimpleGrid } from '@mantine/core';
 import { IconMovie, IconFilm, IconClock, IconStar } from '@tabler/icons-react';
 import { mockMovies } from './data/mockMovies';
-import { Movie, FilterState } from './types/movie';
+import { Movie, FilterState, Stats, LoadingState } from './types';
+import { sortBy, calculateProgress } from './utils';
 import { MovieCard } from './components/MovieCard';
 import { FilterBar } from './components/FilterBar';
+import { StatsCard } from './components/StatsCard';
+import { EmptyState } from './components/EmptyState';
+import { StatsSkeleton, FilterSkeleton, MovieGridSkeleton } from './components/LoadingSkeleton';
+
+const initialFilters: FilterState = {
+  category: '全部',
+  searchQuery: '',
+  sortBy: 'rating',
+  watchStatus: '全部'
+};
 
 function App() {
-  const [movies, setMovies] = useState<Movie[]>(mockMovies);
-  const [filters, setFilters] = useState<FilterState>({
-    category: '全部',
-    searchQuery: '',
-    sortBy: 'rating',
-    watchStatus: '全部'
-  });
-  
+  const [movies, setMovies] = useState<Movie[]>([]);
+  const [filters, setFilters] = useState<FilterState>(initialFilters);
+  const [loadingState, setLoadingState] = useState<LoadingState>('idle');
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchMovies = useCallback(async () => {
+    setLoadingState('loading');
+    setError(null);
+    
+    try {
+      await new Promise(resolve => setTimeout(resolve, 800));
+      setMovies(mockMovies);
+      setLoadingState('success');
+    } catch (err) {
+      setError('加载影片数据失败，请刷新页面重试');
+      setLoadingState('error');
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchMovies();
+  }, [fetchMovies]);
+
   const filteredMovies = useMemo(() => {
     let result = [...movies];
     
-    // 按分类筛选
     if (filters.category !== '全部') {
       result = result.filter(movie => movie.category === filters.category);
     }
     
-    // 按搜索词筛选
     if (filters.searchQuery) {
       const query = filters.searchQuery.toLowerCase();
       result = result.filter(movie =>
@@ -32,66 +56,57 @@ function App() {
       );
     }
     
-    // 按观看状态筛选
     if (filters.watchStatus === '正在追') {
       result = result.filter(movie => movie.isWatching);
     } else if (filters.watchStatus === '已完成') {
-      result = result.filter(movie => movie.progress === 100);
+      result = result.filter(movie => 
+        movie.progress === 100 || 
+        movie.watchedEpisodes === movie.totalEpisodes
+      );
     }
     
-    // 排序
-    result.sort((a, b) => {
-      switch (filters.sortBy) {
-        case 'rating':
-          return b.rating - a.rating;
-        case 'progress':
-          return (b.progress || (b.watchedEpisodes / b.totalEpisodes) * 100) - 
-                 (a.progress || (a.watchedEpisodes / a.totalEpisodes) * 100);
-        case 'title':
-          return a.title.localeCompare(b.title, 'zh-CN');
-        case 'releaseYear':
-          return b.releaseYear - a.releaseYear;
-        default:
-          return 0;
-      }
-    });
+    result.sort(sortBy[filters.sortBy] as (a: Movie, b: Movie) => number);
     
     return result;
   }, [movies, filters]);
-  
-  const handleUpdateProgress = (movieId: number, watchedEpisodes: number) => {
+
+  const handleUpdateProgress = useCallback((movieId: number, watchedEpisodes: number) => {
     setMovies(prev => prev.map(movie => {
       if (movie.id === movieId) {
         const totalEpisodes = movie.totalEpisodes;
-        const progress = (watchedEpisodes / totalEpisodes) * 100;
+        const progress = calculateProgress(watchedEpisodes, totalEpisodes);
         return {
           ...movie,
           watchedEpisodes: Math.min(watchedEpisodes, totalEpisodes),
-          progress: Math.min(progress, 100),
+          progress,
           lastWatched: new Date().toISOString().split('T')[0],
           isWatching: true
         };
       }
       return movie;
     }));
-  };
-  
-  const handleToggleWatching = (movieId: number) => {
+  }, []);
+
+  const handleToggleWatching = useCallback((movieId: number) => {
     setMovies(prev => prev.map(movie => {
       if (movie.id === movieId) {
         return {
           ...movie,
           isWatching: !movie.isWatching,
-          lastWatched: !movie.isWatching ? new Date().toISOString().split('T')[0] : movie.lastWatched
+          lastWatched: !movie.isWatching 
+            ? new Date().toISOString().split('T')[0] 
+            : movie.lastWatched
         };
       }
       return movie;
     }));
-  };
-  
-  const stats = useMemo(() => {
+  }, []);
+
+  const stats: Stats = useMemo(() => {
     const watching = movies.filter(m => m.isWatching).length;
-    const completed = movies.filter(m => m.progress === 100 || m.watchedEpisodes === m.totalEpisodes).length;
+    const completed = movies.filter(m => 
+      m.progress === 100 || m.watchedEpisodes === m.totalEpisodes
+    ).length;
     const totalWatched = movies.reduce((acc, m) => acc + m.watchedEpisodes, 0);
     const avgRating = movies.length > 0
       ? movies.reduce((acc, m) => acc + m.rating, 0) / movies.length
@@ -99,100 +114,87 @@ function App() {
     
     return { watching, completed, totalWatched, avgRating };
   }, [movies]);
-  
+
+  const handleRetry = () => {
+    fetchMovies();
+  };
+
   return (
     <Box style={{ minHeight: '100vh', backgroundColor: 'var(--mantine-color-gray-0)' }}>
-      <Container size="xl" py="xl">
-        <Box mb="xl">
-          <Title order={1} mb="xs" c="dark">
+      <Container size="xl" py={{ base: 'md', sm: 'xl' }}>
+        <Box mb={{ base: 'lg', sm: 'xl' }}>
+          <Title 
+            order={1} 
+            mb="xs" 
+            c="dark"
+            size={{ base: 'h2', sm: 'h1' }}
+          >
             影视追剧清单
           </Title>
-          <Text c="dimmed">
+          <Text c="dimmed" size={{ base: 'sm', sm: 'md' }}>
             管理您的影视观看进度，追踪喜爱的剧集和电影
           </Text>
         </Box>
         
-        <SimpleGrid
-          cols={{ base: 2, sm: 4 }}
-          spacing="md"
-          mb="xl"
-        >
-          <Paper withBorder p="md" radius="md">
-            <Group gap="md">
-              <ThemeIcon color="blue" size="xl" radius="md">
-                <IconFilm size={24} />
-              </ThemeIcon>
-              <div>
-                <Text fz="xs" c="dimmed" tt="uppercase" fw={700}>
-                  总影片数
-                </Text>
-                <Text fz="xl" fw={700}>
-                  {movies.length}
-                </Text>
-              </div>
-            </Group>
-          </Paper>
-          
-          <Paper withBorder p="md" radius="md">
-            <Group gap="md">
-              <ThemeIcon color="green" size="xl" radius="md">
-                <IconStar size={24} />
-              </ThemeIcon>
-              <div>
-                <Text fz="xs" c="dimmed" tt="uppercase" fw={700}>
-                  平均评分
-                </Text>
-                <Text fz="xl" fw={700}>
-                  {stats.avgRating.toFixed(1)}
-                </Text>
-              </div>
-            </Group>
-          </Paper>
-          
-          <Paper withBorder p="md" radius="md">
-            <Group gap="md">
-              <ThemeIcon color="violet" size="xl" radius="md">
-                <IconClock size={24} />
-              </ThemeIcon>
-              <div>
-                <Text fz="xs" c="dimmed" tt="uppercase" fw={700}>
-                  正在追
-                </Text>
-                <Text fz="xl" fw={700}>
-                  {stats.watching}
-                </Text>
-              </div>
-            </Group>
-          </Paper>
-          
-          <Paper withBorder p="md" radius="md">
-            <Group gap="md">
-              <ThemeIcon color="teal" size="xl" radius="md">
-                <IconMovie size={24} />
-              </ThemeIcon>
-              <div>
-                <Text fz="xs" c="dimmed" tt="uppercase" fw={700}>
-                  已完成
-                </Text>
-                <Text fz="xl" fw={700}>
-                  {stats.completed}
-                </Text>
-              </div>
-            </Group>
-          </Paper>
-        </SimpleGrid>
+        {loadingState === 'loading' ? (
+          <StatsSkeleton />
+        ) : (
+          <SimpleGrid
+            cols={{ base: 2, sm: 4 }}
+            spacing="md"
+            mb={{ base: 'lg', sm: 'xl' }}
+          >
+            <StatsCard
+              title="总影片数"
+              value={movies.length}
+              icon={<IconFilm size={24} />}
+              color="blue"
+            />
+            <StatsCard
+              title="平均评分"
+              value={stats.avgRating.toFixed(1)}
+              icon={<IconStar size={24} />}
+              color="green"
+            />
+            <StatsCard
+              title="正在追"
+              value={stats.watching}
+              icon={<IconClock size={24} />}
+              color="violet"
+            />
+            <StatsCard
+              title="已完成"
+              value={stats.completed}
+              icon={<IconMovie size={24} />}
+              color="teal"
+            />
+          </SimpleGrid>
+        )}
         
-        <Paper withBorder p="lg" radius="md" mb="xl">
-          <FilterBar
-            filters={filters}
-            onFiltersChange={setFilters}
-            totalCount={movies.length}
-            filteredCount={filteredMovies.length}
-          />
-        </Paper>
+        {loadingState === 'loading' ? (
+          <FilterSkeleton />
+        ) : (
+          <Paper withBorder p={{ base: 'md', sm: 'lg' }} radius="md" mb={{ base: 'lg', sm: 'xl' }}>
+            <FilterBar
+              filters={filters}
+              onFiltersChange={setFilters}
+              totalCount={movies.length}
+              filteredCount={filteredMovies.length}
+            />
+          </Paper>
+        )}
         
-        {filteredMovies.length > 0 ? (
-          <Grid gutter="lg">
+        {loadingState === 'loading' ? (
+          <MovieGridSkeleton />
+        ) : loadingState === 'error' ? (
+          <Paper withBorder p="xl" radius="md">
+            <EmptyState
+              title="加载失败"
+              description={error || '无法加载影片数据，请稍后重试'}
+            />
+          </Paper>
+        ) : filteredMovies.length > 0 ? (
+          <Grid gutter={{ base: 'md', sm: 'lg' }}>
             {filteredMovies.map(movie => (
               <Grid.Col
                 key={movie.id}
@@ -207,17 +209,10 @@ function App() {
             ))}
           </Grid>
         ) : (
-          <Paper withBorder p="xl" radius="md" ta="center">
-            <ThemeIcon size="xl" radius="xl" color="gray" mb="md">
-              <IconMovie size={40} />
-            </ThemeIcon>
-            <Text fw={600} mb="xs">
-              没有找到匹配的影片
-            </Text>
-            <Text c="dimmed" size="sm">
-              请尝试调整筛选条件或搜索关键词
-            </Text>
-          </Paper>
+          <EmptyState
+            title="没有找到匹配的影片"
+            description="请尝试调整筛选条件或搜索关键词"
+          />
         )}
       </Container>
     </Box>
